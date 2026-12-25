@@ -24,6 +24,7 @@
   button:focus-visible { outline: 3px solid var(--tip); outline-offset: 2px; }
   .row { display: flex; gap: 8px; }
   .pill { flex: 1; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 22px; background: transparent; font-size: 15px; font-weight: 600; }
+  .songs .pill { padding: 0 6px; }
   .pill[aria-pressed="true"], .pill.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
   .pill:disabled { color: var(--soft); border-color: transparent; background: var(--box); cursor: default; }
   .songs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
@@ -44,6 +45,7 @@
   .tip .mark { color: var(--tip); }
   .no .mark { color: var(--no); }
 
+  .note { margin: 12px 0 0; color: var(--soft); font-size: 15px; }
   h2 { margin: 24px 0 4px; font-size: 15px; font-weight: 400; color: var(--soft); }
   .parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); column-gap: 24px; }
   .part { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0; border: 0; background: transparent; text-align: left; }
@@ -52,6 +54,8 @@
   .part[aria-current="true"], .part[aria-current="true"] span { color: var(--accent); }
   @media (max-height: 480px) {
     h1 { display: none; }
+    .songs { display: flex; overflow-x: auto; }
+    .songs .pill { flex: none; min-height: 40px; padding: 0 16px; }
     .where { margin-top: 10px; }
     .verdict { font-size: 24px; }
     .state { margin-bottom: 8px; }
@@ -77,6 +81,7 @@
   <div class="row pad" id="onward" style="margin-top:8px" hidden>
     <button class="pill main" id="next" type="button">Weiter</button>
   </div>
+  <p class="note pad" id="note" hidden></p>
   <h2 class="pad">Teile</h2>
   <div class="parts pad" id="parts"></div>
 </main>
@@ -84,7 +89,7 @@
 <script>
 "use strict";
 // Eine Note ist "Taste.Finger*Länge:Silbe". Taste 60 ist das mittlere C, 61 das Cis darüber und so weiter.
-// Länge (ohne Angabe 1) und Silbe sind freiwillig.
+// Länge (ohne Angabe 1) und Silbe sind freiwillig. Der Finger L steht für die linke Hand.
 const MOTIV = "76.5 75.4 76.5 75.4 76.5 71.2 74.4 72.3 69.1*3";
 const GRIFF_1 = "60.1 64.2 69.4 71.5*3";
 const GRIFF_2 = "64.1 68.2 71.4 72.5*3";
@@ -105,6 +110,14 @@ const AUFSTIEG = "76.3*2 72.1 74.2 76.3 78.4 79.5*2 67.1*2 67.1*2";
 const ABSTIEG = "72.4*2 74.5 72.4 71.3 69.2 71.3*2 72.4 71.3 69.2 67.1";
 const FRAGE = "66.2*2 67.1 69.2 71.3 67.1 69.2*6";
 const ANTWORT = "69.2*2 71.3 69.2 67.1 66.2 67.1*6";
+const ENTCHEN = "60.1*2:Al 62.2*2:le 64.3*2:mei 65.4*2:ne 67.5*4:Ent 67.5*4:chen";
+const SEE = "69.5*2:schwim 69.5*2:men 69.5*2:auf 69.5*2:dem 67.4*8:See";
+const WASSER = "65.4*2:Köpf 65.4*2:chen 65.4*2:in 65.4*2:das 64.3*4:Was 64.3*4:ser";
+const HOEH = "62.2*2:Schwänz 62.2*2:chen 62.2*2:in 62.2*2:die 60.1*8:Höh";
+const FLOH = "75.3 73.2 66.L*2 78.5*2 78.5*2";
+const FLOH_HIN = "75.3 73.2 66.L*2 78.5*2 63.L*2 78.5*2 61.L*2 77.5*2 77.5*2";
+const FLOH_MITTE = "75.3 73.2 61.L*2 77.5*2 77.5*2";
+const FLOH_HER = "75.3 73.2 61.L*2 77.5*2 63.L*2 77.5*2 66.L*2 78.5*2 78.5*2";
 
 const SONGS = [
   { id: "elise", name: "Für Elise", parts: [
@@ -123,16 +136,25 @@ const SONGS = [
     ["Stille Nacht", STILLE], ["Alles schläft", ALLES], ["Nur das traute", TRAUTE], ["Schlaf (hoch)", SCHLAF], ["Schluss", RUH],
     ["Alles am Stück", [STILLE, ALLES, TRAUTE, HOLDER, SCHLAF, RUH]],
   ] },
+  { id: "alle-meine-entchen", name: "Alle meine Entchen", parts: [
+    ["Alle meine Entchen", ENTCHEN], ["Schwimmen auf dem See", [SEE, SEE]], ["Köpfchen in das Wasser", WASSER], ["Schwänzchen in die Höh", HOEH],
+    ["Alles am Stück", [ENTCHEN, SEE, SEE, WASSER, HOEH]],
+  ] },
+  { id: "flohwalzer", name: "Flohwalzer", unit: 220, note: "L auf der Taste heißt linke Hand. Alles andere spielt die rechte.", parts: [
+    ["Anfang", [FLOH, FLOH]], ["Hinweg", FLOH_HIN], ["Mitte", [FLOH_MITTE, FLOH_MITTE]], ["Rückweg", FLOH_HER],
+    ["Alles am Stück", [FLOH, FLOH, FLOH_HIN, FLOH_MITTE, FLOH_MITTE, FLOH_HER]],
+  ] },
 ];
 const read = text => [].concat(text).join(" ").split(" ").map(one => {
-  const [, key, finger, length, syllable] = /^(\d+)\.(\d)(?:\*(\d+))?(?::(.+))?$/.exec(one);
-  return { key: +key, finger: +finger, length: +(length || 1), syllable };
+  const [, key, finger, length, syllable] = /^(\d+)\.([1-5L])(?:\*(\d+))?(?::(.+))?$/.exec(one);
+  return { key: +key, finger, length: +(length || 1), syllable };
 });
 for (const song of SONGS) song.parts = song.parts.map(([name, text]) => ({ name, notes: read(text) }));
 
 const NAMES = ["C", "Cis", "D", "Dis", "E", "F", "Fis", "G", "Gis", "A", "B", "H"];
 const isWhite = key => [0, 2, 4, 5, 7, 9, 11].includes(key % 12);
-const UNIT = 300; // Millisekunden für die Länge 1
+const unit = () => song().unit || 300; // Millisekunden für die Länge 1
+const byFinger = finger => finger === "L" ? "linke Hand" : "Finger " + finger;
 const nameOf = key => NAMES[key % 12];
 const $ = id => document.getElementById(id);
 
@@ -175,8 +197,8 @@ function stop() { if (playing) { clearTimeout(playing.timer); playing = null; } 
 function play(index) {
   const note = notes()[index];
   if (!note) { stop(); draw(); return; }
-  playing = { index, timer: setTimeout(() => play(index + 1), note.length * UNIT) };
-  sound(note.key, Math.max(1.1, note.length * UNIT / 1000 + .3));
+  playing = { index, timer: setTimeout(() => play(index + 1), note.length * unit()) };
+  sound(note.key, Math.max(1.1, note.length * unit() / 1000 + .3));
   draw();
 }
 
@@ -226,7 +248,11 @@ function addKey(key, kind, left) {
 function buildPiano() {
   if (built === s.song) return;
   built = s.song;
-  const used = song().parts.flatMap(p => p.notes.map(n => n.key)), from = Math.min(60, ...used), to = Math.max(...used), whites = [];
+  $("songs").children[s.song].scrollIntoView({ block: "nearest", inline: "center" });
+  const used = song().parts.flatMap(p => p.notes.map(n => n.key)), whites = [];
+  let from = Math.min(60, ...used), to = Math.max(...used);
+  if (!isWhite(from)) from--;
+  if (!isWhite(to)) to++;
   for (let key = from; key <= to; key++) if (isWhite(key)) whites.push(key);
   $("piano").replaceChildren(); keys.clear();
   $("piano").style.setProperty("--n", whites.length);
@@ -259,7 +285,8 @@ function draw() {
   const list = notes(), total = list.length, done = s.pos >= total, target = list[s.pos], heard = playing && list[playing.index];
   const shown = !done && s.fails >= 2;
   buildPiano();
-  const words = { start: "Erster Ton", right: "Richtig", high: "Zu hoch", low: "Zu tief", hint: "Finger " + (target ? target.finger : ""), done: "Geschafft" };
+  $("note").hidden = !song().note; $("note").textContent = song().note || "";
+  const words = { start: "Erster Ton", right: "Richtig", high: "Zu hoch", low: "Zu tief", hint: target && target.finger === "L" ? "Linke Hand" : "Finger " + (target ? target.finger : ""), done: "Geschafft" };
 
   [...$("songs").children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === s.song)));
   $("where").textContent = part().name + " · " + (heard ? playing.index + 1 : Math.min(s.pos + 1, total)) + " von " + total;
@@ -274,9 +301,9 @@ function draw() {
     let look = "", text = "", says = "";
     if (heard) { if (key === heard.key) { look = "right"; text = heard.finger; } }
     else if (done) { if (list.some(n => n.key === key)) look = "done"; }
-    else if (shown && key === target.key) { look = "tip"; text = target.finger; says = ", Tipp, Finger " + text; }
-    else if (s.said === "start" && key === target.key) { look = "first"; text = target.finger; says = ", hier beginnt es, Finger " + text; }
-    else if (key === s.key && s.said === "right") { look = "right"; text = list[s.pos - 1].finger; says = ", richtig, Finger " + text; }
+    else if (shown && key === target.key) { look = "tip"; text = target.finger; says = ", Tipp, " + byFinger(text); }
+    else if (s.said === "start" && key === target.key) { look = "first"; text = target.finger; says = ", hier beginnt es, " + byFinger(text); }
+    else if (key === s.key && s.said === "right") { look = "right"; text = list[s.pos - 1].finger; says = ", richtig, " + byFinger(text); }
     else if (key === s.key && s.said !== "hint") { look = "no"; text = "×"; says = ", falsch"; }
     b.className = "key " + kind + (look ? " " + look : "");
     mark.hidden = text === ""; mark.textContent = text;

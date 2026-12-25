@@ -10,8 +10,10 @@ Melodien auf dem Klavier üben, Ton für Ton und mit direktem Feedback. Die Seit
 - Ode an die Freude (Ludwig van Beethoven, vereinfacht in C-Dur)
 - Menuett in G-Dur (Christian Petzold, früher Bach zugeschrieben, die ersten 16 Takte)
 - Stille Nacht (Franz Xaver Gruber, in C-Dur)
+- Alle meine Entchen (Volkslied, in C-Dur)
+- Flohwalzer (unbekannter Komponist, der bekannte erste Teil, vereinfacht auf einen Ton zur Zeit)
 
-Geübt wird die rechte Hand.
+Geübt wird die rechte Hand. Nur beim Flohwalzer spielt die linke mit, ihre Tasten sind mit L markiert.
 
 ## So funktioniert es
 
@@ -23,4 +25,4 @@ Geübt wird die rechte Hand.
 
 ## Ein Lied ergänzen
 
-Alles steht in `index.html`. Jede Note hat die Form `Taste.Finger*Länge:Silbe`, zum Beispiel `67.2*3:Stil`. Taste 60 ist das mittlere C, jede Zahl mehr ist ein Halbton höher. Länge und Silbe sind freiwillig. Das neue Lied kommt mit seinen Teilen in die Liste `SONGS`.
+Alles steht in `index.html`. Jede Note hat die Form `Taste.Finger*Länge:Silbe`, zum Beispiel `67.2*3:Stil`. Taste 60 ist das mittlere C, jede Zahl mehr ist ein Halbton höher. Länge und Silbe sind freiwillig. Der Finger `L` steht für die linke Hand. Das neue Lied kommt mit seinen Teilen in die Liste `SONGS`.
