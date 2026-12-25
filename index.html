@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="description" content="Melodien auf dem Klavier üben, Ton für Ton und mit direktem Feedback.">
+<meta name="theme-color" content="#03642B">
+<title>Klavier lernen</title>
+<style>
+  :root {
+    --ground: #03642B; --ink: #FFFFFF; --soft: #C8DDD0; --line: #639F7C; --box: #015122;
+    --accent: #EFDD71; --on-accent: #01421A; --paper: #FFFFFF; --black: #06170D; --tip: #A5DDFE; --no: #FFBFDC;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --ground: #01421A; --soft: #B8CABF; --line: #628A71; --box: #003011; --paper: #EDEDED; }
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; background: var(--ground); color: var(--ink); font: 400 16px/1.4 system-ui, -apple-system, Roboto, "Segoe UI", sans-serif; }
+  main { max-width: 860px; margin: 0 auto; padding: max(16px, env(safe-area-inset-top)) max(8px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(8px, env(safe-area-inset-left)); }
+  .pad { padding: 0 8px; }
+  h1 { font-size: 17px; font-weight: 600; margin: 0 0 12px; }
+  button { font: inherit; color: inherit; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  button:focus-visible { outline: 3px solid var(--tip); outline-offset: 2px; }
+  .row { display: flex; gap: 8px; }
+  .pill { flex: 1; min-height: 44px; padding: 0 12px; border: 1px solid var(--line); border-radius: 22px; background: transparent; font-size: 15px; font-weight: 600; }
+  .pill[aria-pressed="true"], .pill.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+  .pill:disabled { color: var(--soft); border-color: transparent; background: var(--box); cursor: default; }
+  .songs { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; }
+  .state { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; margin: 2px 0 12px; }
+  .where { margin: 20px 0 0; color: var(--soft); font-size: 15px; }
+  .verdict { margin: 0; font-size: 34px; line-height: 1.2; font-weight: 700; }
+  .cue { margin: 0; color: var(--soft); font-size: 17px; text-align: right; }
+
+  .piano { position: relative; display: flex; gap: 2px; height: clamp(150px, 38vh, 260px); margin-bottom: 16px; touch-action: none; user-select: none; -webkit-user-select: none; }
+  .key { border: 0; padding: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 4px; }
+  .white { flex: 1 1 0; min-width: 0; padding-bottom: 8px; background: var(--paper); color: var(--on-accent); border-radius: 0 0 8px 8px; font-size: 14px; font-weight: 500; }
+  .black { position: absolute; top: 0; height: 58%; width: calc(100% / var(--n) * .62); transform: translateX(-50%); padding-bottom: 6px; background: var(--black); border-radius: 0 0 6px 6px; box-shadow: 0 0 0 1.5px var(--on-accent); z-index: 1; }
+  .key.right, .key.first, .key.done { background: var(--accent); }
+  .key.tip { background: var(--tip); }
+  .key.no { background: var(--no); }
+  .white small { font-size: 11px; line-height: 1; font-weight: 400; }
+  .mark { width: 20px; height: 20px; border-radius: 50%; background: var(--on-accent); color: var(--accent); font-size: 13px; font-weight: 700; line-height: 20px; text-align: center; }
+  .tip .mark { color: var(--tip); }
+  .no .mark { color: var(--no); }
+
+  h2 { margin: 24px 0 4px; font-size: 15px; font-weight: 400; color: var(--soft); }
+  .parts { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); column-gap: 24px; }
+  .part { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 48px; padding: 0; border: 0; background: transparent; text-align: left; }
+  .part b { font-weight: 600; }
+  .part span { color: var(--soft); font-size: 15px; white-space: nowrap; }
+  .part[aria-current="true"], .part[aria-current="true"] span { color: var(--accent); }
+  @media (max-height: 480px) {
+    h1 { display: none; }
+    .where { margin-top: 10px; }
+    .verdict { font-size: 24px; }
+    .state { margin-bottom: 8px; }
+    .piano { height: 46vh; margin-bottom: 10px; }
+  }
+</style>
+</head>
+<body>
+<main>
+  <h1 class="pad">Klavier lernen</h1>
+  <div class="songs pad" id="songs" role="group" aria-label="Lied"></div>
+  <p class="where pad" id="where"></p>
+  <div class="state pad">
+    <p class="verdict" id="verdict" aria-live="polite" aria-atomic="true"></p>
+    <p class="cue" id="cue"></p>
+  </div>
+  <div class="piano" id="piano" role="group" aria-label="Klaviertasten"></div>
+  <div class="row pad">
+    <button class="pill" id="listen" type="button">Anhören</button>
+    <button class="pill" id="help" type="button">Tipp</button>
+    <button class="pill" id="again" type="button">Von vorn</button>
+  </div>
+  <div class="row pad" id="onward" style="margin-top:8px" hidden>
+    <button class="pill main" id="next" type="button">Weiter</button>
+  </div>
+  <h2 class="pad">Teile</h2>
+  <div class="parts pad" id="parts"></div>
+</main>
+
+<script>
+"use strict";
+// Eine Note ist "Taste.Finger*Länge:Silbe". Taste 60 ist das mittlere C, 61 das Cis darüber und so weiter.
+// Länge (ohne Angabe 1) und Silbe sind freiwillig.
+const MOTIV = "76.5 75.4 76.5 75.4 76.5 71.2 74.4 72.3 69.1*3";
+const GRIFF_1 = "60.1 64.2 69.4 71.5*3";
+const GRIFF_2 = "64.1 68.2 71.4 72.5*3";
+const SCHLUSS = "64.1 72.4 71.3 69.2*4";
+const STILLE = "67.2*3:Stil 69.3:Stil 67.2*2:le 64.1*6:Nacht 67.2*3:hei 69.3:li 67.2*2:ge 64.1*6:Nacht";
+const ALLES = "74.5*4:Al 74.5*2:les 71.3*6:schläft 72.4*4:ein 72.4*2:sam 67.1*6:wacht";
+const TRAUTE = "69.3*4:Nur 69.3*2:das 72.5*3:trau 71.4:te 69.3*2:hoch 67.2*3:hei 69.3:li 67.2*2:ge 64.1*6:Paar";
+const HOLDER = "69.3*4:Hol 69.3*2:der 72.5*3:Kna 71.4:be 69.3*2:im 67.2*3:lo 69.3:cki 67.2*2:gen 64.1*6:Haar";
+const SCHLAF = "74.3*4:Schlaf 74.3*2:in 77.5*3:himm 74.3:li 71.1*2:scher 72.2*6:Ruh 76.4*6:Ruh";
+const RUH = "72.5*2:Schlaf 67.2*2:Schlaf 64.1*2:in 67.5*3:himm 65.4:li 62.2*2:scher 60.1*6:Ruh";
+
+const FREUDE = "64.3*2:Freu 64.3*2:de 65.4*2:schö 67.5*2:ner 67.5*2:Göt 65.4*2:ter 64.3*2:fun 62.2*2:ken 60.1*2:Toch 60.1*2:ter 62.2*2:aus 64.3*2:E 64.3*3:ly 62.2:si 62.2*4:um";
+const BETRETEN = "64.3*2:wir 64.3*2:be 65.4*2:tre 67.5*2:ten 67.5*2:feu 65.4*2:er 64.3*2:trun 62.2*2:ken 60.1*2:Himm 60.1*2:li 62.2*2:sche 64.3*2:dein 62.2*3:Hei 60.1:lig 60.1*4:tum";
+const ZAUBER = "62.2*2:Dei 62.2*2:ne 64.3*2:Zau 60.1*2:ber 62.2*2:bin 64.3:den 65.4:den 64.3*2:wie 60.1*2:der 62.2*2:was 64.3:die 65.4:die 64.3*2:Mo 62.2*2:de 60.1*2:streng 62.2*2:ge 55.1*4:teilt";
+const MENSCHEN = "64.3*2:al 64.3*2:le 65.4*2:Men 67.5*2:schen 67.5*2:wer 65.4*2:den 64.3*2:Brü 62.2*2:der 60.1*2:wo 60.1*2:dein 62.2*2:sanf 64.3*2:ter 62.2*3:Flü 60.1:gel 60.1*4:weilt";
+const ANFANG = "74.5*2 67.1 69.2 71.3 72.4 74.5*2 67.1*2 67.1*2";
+const AUFSTIEG = "76.3*2 72.1 74.2 76.3 78.4 79.5*2 67.1*2 67.1*2";
+const ABSTIEG = "72.4*2 74.5 72.4 71.3 69.2 71.3*2 72.4 71.3 69.2 67.1";
+const FRAGE = "66.2*2 67.1 69.2 71.3 67.1 69.2*6";
+const ANTWORT = "69.2*2 71.3 69.2 67.1 66.2 67.1*6";
+
+const SONGS = [
+  { id: "elise", name: "Für Elise", parts: [
+    ["Motiv", MOTIV], ["Griff 1", GRIFF_1], ["Griff 2", GRIFF_2], ["Beide Griffe", [GRIFF_1, GRIFF_2]], ["Schluss", SCHLUSS],
+    ["Alles am Stück", [MOTIV, GRIFF_1, GRIFF_2, "64.1", MOTIV, GRIFF_1, SCHLUSS]],
+  ] },
+  { id: "ode-an-die-freude", name: "Ode an die Freude", parts: [
+    ["Freude, schöner", FREUDE], ["Wir betreten", BETRETEN], ["Deine Zauber", ZAUBER], ["Alle Menschen", MENSCHEN],
+    ["Alles am Stück", [FREUDE, BETRETEN, ZAUBER, MENSCHEN]],
+  ] },
+  { id: "menuett-in-g", name: "Menuett in G-Dur", parts: [
+    ["Anfang", ANFANG], ["Aufstieg", AUFSTIEG], ["Abstieg", ABSTIEG], ["Frage", FRAGE], ["Antwort", ANTWORT],
+    ["Alles am Stück", [ANFANG, AUFSTIEG, ABSTIEG, FRAGE, ANFANG, AUFSTIEG, ABSTIEG, ANTWORT]],
+  ] },
+  { id: "stille-nacht", name: "Stille Nacht", parts: [
+    ["Stille Nacht", STILLE], ["Alles schläft", ALLES], ["Nur das traute", TRAUTE], ["Schlaf (hoch)", SCHLAF], ["Schluss", RUH],
+    ["Alles am Stück", [STILLE, ALLES, TRAUTE, HOLDER, SCHLAF, RUH]],
+  ] },
+];
+const read = text => [].concat(text).join(" ").split(" ").map(one => {
+  const [, key, finger, length, syllable] = /^(\d+)\.(\d)(?:\*(\d+))?(?::(.+))?$/.exec(one);
+  return { key: +key, finger: +finger, length: +(length || 1), syllable };
+});
+for (const song of SONGS) song.parts = song.parts.map(([name, text]) => ({ name, notes: read(text) }));
+
+const NAMES = ["C", "Cis", "D", "Dis", "E", "F", "Fis", "G", "Gis", "A", "B", "H"];
+const isWhite = key => [0, 2, 4, 5, 7, 9, 11].includes(key % 12);
+const UNIT = 300; // Millisekunden für die Länge 1
+const nameOf = key => NAMES[key % 12];
+const $ = id => document.getElementById(id);
+
+// Die besten Ergebnisse bleiben in diesem Browser gespeichert.
+const STORE = "klavier-lernen";
+let best = {};
+try { best = JSON.parse(localStorage.getItem(STORE)) || {}; } catch (e) { best = {}; }
+const keep = () => { try { localStorage.setItem(STORE, JSON.stringify(best)); } catch (e) { /* ohne Speicher geht es auch */ } };
+
+const s = { song: 0, part: 0 };
+const restart = () => Object.assign(s, { pos: 0, said: "start", key: null, fails: 0, slips: 0 });
+restart();
+const song = () => SONGS[s.song], part = () => song().parts[s.part], notes = () => part().notes;
+const bestKey = p => song().id + "/" + p;
+
+// Ton
+let audio = null;
+const wake = () => { if (audio && audio.state === "suspended") audio.resume(); };
+function sound(key, seconds) {
+  try {
+    audio = audio || new (window.AudioContext || window.webkitAudioContext)();
+    wake();
+    const t = audio.currentTime, f = 440 * 2 ** ((key - 69) / 12);
+    for (const [n, loud] of [[1, .28], [2, .09], [3, .04], [4, .015]]) {
+      const o = audio.createOscillator(), g = audio.createGain();
+      o.frequency.value = f * n;
+      g.gain.setValueAtTime(.0001, t);
+      g.gain.exponentialRampToValueAtTime(loud, t + .008);
+      g.gain.exponentialRampToValueAtTime(.0001, t + seconds / Math.sqrt(n));
+      o.connect(g).connect(audio.destination);
+      o.start(t); o.stop(t + seconds + .05);
+    }
+  } catch (e) { /* ohne Ton weiter */ }
+}
+document.addEventListener("pointerup", wake);
+
+// Anhören
+let playing = null; // { index, timer }
+function stop() { if (playing) { clearTimeout(playing.timer); playing = null; } }
+function play(index) {
+  const note = notes()[index];
+  if (!note) { stop(); draw(); return; }
+  playing = { index, timer: setTimeout(() => play(index + 1), note.length * UNIT) };
+  sound(note.key, Math.max(1.1, note.length * UNIT / 1000 + .3));
+  draw();
+}
+
+function press(key) {
+  const list = notes(), next = list[s.pos];
+  if (playing) stop();
+  sound(key, 1.4);
+  if (next) {
+    s.key = key;
+    if (key !== next.key) {
+      s.fails++;
+      s.said = key > next.key ? "high" : "low";
+    } else {
+      if (s.fails) s.slips++;
+      s.fails = 0; s.pos++; s.said = "right";
+      if (s.pos === list.length) {
+        s.said = "done";
+        best[bestKey(s.part)] = Math.max(best[bestKey(s.part)] || 0, list.length - s.slips);
+        keep();
+      }
+    }
+  }
+  draw();
+}
+
+// Tasten: je Lied vom mittleren C (oder tiefer, wenn das Lied tiefer geht) bis zum höchsten Ton
+const keys = new Map();
+let built = null;
+function addKey(key, kind, left) {
+  const b = document.createElement("button");
+  b.type = "button"; b.className = "key " + kind;
+  if (left != null) b.style.left = left + "%";
+  let touched = -1e9;
+  b.addEventListener("pointerdown", e => { if (e.button > 0) return; touched = e.timeStamp; press(key); });
+  b.addEventListener("click", e => { if (e.timeStamp - touched > 900 || e.detail === 0) press(key); });
+  b.addEventListener("contextmenu", e => e.preventDefault());
+  const mark = document.createElement("span");
+  mark.className = "mark"; mark.hidden = true; b.append(mark);
+  if (kind === "white") {
+    const n = document.createElement("span"), middle = document.createElement("small");
+    n.textContent = nameOf(key); middle.textContent = key === 60 ? "Mitte" : "\u00a0";
+    b.append(n, middle);
+  }
+  $("piano").append(b);
+  keys.set(key, { b, mark, kind });
+}
+function buildPiano() {
+  if (built === s.song) return;
+  built = s.song;
+  const used = song().parts.flatMap(p => p.notes.map(n => n.key)), from = Math.min(60, ...used), to = Math.max(...used), whites = [];
+  for (let key = from; key <= to; key++) if (isWhite(key)) whites.push(key);
+  $("piano").replaceChildren(); keys.clear();
+  $("piano").style.setProperty("--n", whites.length);
+  whites.forEach((key, i) => {
+    addKey(key, "white");
+    if (whites[i + 1] - key === 2) addKey(key + 1, "black", (i + 1) / whites.length * 100);
+  });
+}
+
+function button(host, text, onClick) {
+  const b = document.createElement("button");
+  b.type = "button"; b.append(text); b.addEventListener("click", onClick); host.append(b);
+  return b;
+}
+SONGS.forEach((one, i) => { button($("songs"), one.name, () => { stop(); s.song = i; s.part = 0; restart(); draw(); }).className = "pill"; });
+
+function drawParts() {
+  $("parts").replaceChildren();
+  song().parts.forEach((one, i) => {
+    const name = document.createElement("b"), state = document.createElement("span"), score = best[bestKey(i)];
+    name.textContent = one.name;
+    state.textContent = score != null ? score + " von " + one.notes.length + " sofort" : one.notes.length + " Töne";
+    const b = button($("parts"), name, () => { stop(); s.part = i; restart(); draw(); window.scrollTo({ top: 0 }); });
+    b.className = "part"; b.append(state);
+    if (i === s.part) b.setAttribute("aria-current", "true");
+  });
+}
+
+function draw() {
+  const list = notes(), total = list.length, done = s.pos >= total, target = list[s.pos], heard = playing && list[playing.index];
+  const shown = !done && s.fails >= 2;
+  buildPiano();
+  const words = { start: "Erster Ton", right: "Richtig", high: "Zu hoch", low: "Zu tief", hint: "Finger " + (target ? target.finger : ""), done: "Geschafft" };
+
+  [...$("songs").children].forEach((b, i) => b.setAttribute("aria-pressed", String(i === s.song)));
+  $("where").textContent = part().name + " · " + (heard ? playing.index + 1 : Math.min(s.pos + 1, total)) + " von " + total;
+  $("verdict").setAttribute("aria-live", playing ? "off" : "polite");
+  $("verdict").textContent = heard ? "Hör zu" : words[s.said];
+  $("cue").textContent = heard ? (heard.syllable ? "„" + heard.syllable + "“" : nameOf(heard.key))
+    : done ? total - s.slips + " von " + total + " sofort"
+    : target.syllable ? "„" + target.syllable + "“"
+    : s.pos ? list.slice(Math.max(0, s.pos - 4), s.pos).map(n => nameOf(n.key)).join(" ") + " ?" : total + " Töne";
+
+  for (const [key, { b, mark, kind }] of keys) {
+    let look = "", text = "", says = "";
+    if (heard) { if (key === heard.key) { look = "right"; text = heard.finger; } }
+    else if (done) { if (list.some(n => n.key === key)) look = "done"; }
+    else if (shown && key === target.key) { look = "tip"; text = target.finger; says = ", Tipp, Finger " + text; }
+    else if (s.said === "start" && key === target.key) { look = "first"; text = target.finger; says = ", hier beginnt es, Finger " + text; }
+    else if (key === s.key && s.said === "right") { look = "right"; text = list[s.pos - 1].finger; says = ", richtig, Finger " + text; }
+    else if (key === s.key && s.said !== "hint") { look = "no"; text = "×"; says = ", falsch"; }
+    b.className = "key " + kind + (look ? " " + look : "");
+    mark.hidden = text === ""; mark.textContent = text;
+    b.setAttribute("aria-label", nameOf(key) + (key < 60 ? " unter dem mittleren C" : key < 72 ? " tief" : " hoch") + says);
+  }
+  $("listen").textContent = playing ? "Stopp" : "Anhören";
+  $("help").disabled = done || shown;
+  $("onward").hidden = !done;
+  const last = s.part === song().parts.length - 1;
+  $("next").textContent = last ? SONGS[(s.song + 1) % SONGS.length].name + " üben" : "Weiter: " + song().parts[s.part + 1].name;
+  drawParts();
+}
+
+$("listen").addEventListener("click", () => { if (playing) { stop(); draw(); } else play(0); });
+$("help").addEventListener("click", () => { stop(); s.fails = Math.max(2, s.fails); s.said = "hint"; s.key = null; draw(); });
+$("again").addEventListener("click", () => { stop(); restart(); draw(); });
+$("next").addEventListener("click", () => {
+  stop();
+  if (++s.part === song().parts.length) { s.part = 0; s.song = (s.song + 1) % SONGS.length; }
+  restart(); draw();
+});
+draw();
+</script>
+</body>
+</html>
